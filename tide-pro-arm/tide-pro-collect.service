@@ -1,0 +1,17 @@
+[Unit]
+Description=Tide Pro public news and trader collector
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/tide-pro-collect
+ExecStart=/usr/bin/python3 %h/tide-pro-collect/sidecar.py
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+MemoryMax=420M
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

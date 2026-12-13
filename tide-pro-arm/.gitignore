@@ -1,0 +1,12 @@
+__pycache__/
+.venv/
+.env*
+*.sqlite*
+*.db*
+*.key
+*.pem
+*.zip
+*.log
+*.bak
+binance_history_seed.json
+hype-top100-ranking.json
