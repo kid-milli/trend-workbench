@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'">
+<title>潮汐 · BTC 事件复盘</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path fill="none" stroke="#63e1cf" stroke-width="4" d="M0 18H6L11 6L18 24L24 10L28 18H34"/></svg><strong>潮汐</strong><span>事件复盘</span><small>模拟数据 · 非实时</small></header>
+<main>
+<section>
+<div class="top">
+<div><b class="btc">₿</b> <strong>BTC / USDT</strong> <span>OKX 永续 · 5 分钟</span></div>
+<nav aria-label="显示范围"><button data-h="3">3 小时</button><button data-h="6">6 小时</button><button data-h="12">全时段</button></nav>
+</div>
+<div class="readout" id="ohlc"></div>
+<div id="plot">
+<div id="chart"></div><div id="marks"></div>
+<div class="legend">社群情绪 · 每小时 <b id="score"></b></div>
+</div>
+<div class="foot"><span>01 / 12　北京时间 UTC+8</span><span>点击编号定位事件 · 滚轮缩放</span></div>
+</section>
+<aside>
+<div class="top"><strong>事件时间线</strong><span>05 条</span></div>
+<div id="news"></div>
+<article aria-live="polite">
+<span id="source"></span>
+<h2 id="headline"></h2>
+<p id="detail"></p>
+<div class="results" id="results"></div>
+<span>以事件前一根 K 线收盘价为基准</span>
+<h3>社群反应 <span id="active"></span></h3>
+<p id="chat"></p>
+</article>
+</aside>
+</main>
+<footer>全部价格、事件及社群摘要均为虚构，仅供交互演示。<a href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">TradingView Lightweight Charts™ © 2025 TradingView, Inc.</a></footer>
+<script src="vendor/charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
