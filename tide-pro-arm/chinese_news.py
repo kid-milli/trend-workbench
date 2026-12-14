@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
+import macro_news
 import http.client
 from html import unescape
 from html.parser import HTMLParser
@@ -73,7 +74,7 @@ def classify(title,body='',coins=()):
         if rx.search(title+' '+body[:300]):assets.add(tag)
     if MONEY.search(title):assets|=TOKENS.keys()
     return sorted(assets)
-def eqn_items(raw):
+def eqn_items(raw, tradfi=False):
     j=json.loads(raw)
     if not isinstance(j,dict) or not isinstance(j.get('items'),list): raise ValueError('unexpected EQN payload')
     out=[]
@@ -85,10 +86,14 @@ def eqn_items(raw):
         coins=x.get('coins')
         coins=[q for q in coins if isinstance(q,str)] if isinstance(coins,list) else []
         assets=classify(title,en,coins)
+        is_tradfi=tradfi or 'tradfi' in (x.get('channels') if isinstance(x.get('channels'),list) else []) or bool(url and urlsplit(url).path.startswith('/tradfi/'))
+        body=plain(zh,3000) if is_tradfi else title
+        macro=is_tradfi and macro_news.identify(body or title)
+        if macro:assets=['BTC','ETH']
         if t and url and CJK.search(title) and assets:
-            out.append(dict(id=url,time=t,title=title,source='方程式新闻',url=url,text=title,
+            out.append(dict(id=url,time=t,title=title,source='方程式新闻',url=url,text=body if macro else title,
                 original_title=en,source_url=https(x.get('source_url')),lang='zh',assets=assets,
-                category='宏观快讯' if 'tradfi' in (x.get('channels') or []) else '加密快讯'))
+                category='宏观快讯' if is_tradfi else '加密快讯'))
     return out
 def panews_items(raw):
     if b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():raise ValueError('unsupported XML')
@@ -171,6 +176,7 @@ def latest(path,symbol,start,end):
         if r['id'] in seen:continue
         seen.add(r['id'])
         if symbol not in r['assets']:continue
+        if macro_news.to_event(r,seen_at):continue
         # Availability is when this local copy of this revision was first seen, not publisher time.
         r['available_utc']=max(r['time'],seen_at)
         r['observed_utc']=seen_at
@@ -193,7 +199,7 @@ class Collector:
                 self.status[name]={**self.status[name],'status':'backoff'}
                 return
             if body is not None:
-                rows=(eqn_items if kind=='eqn' else panews_items)(body)
+                rows=eqn_items(body, tradfi=name=='eqn_tradfi') if kind=='eqn' else panews_items(body)
                 store(self.path,rows,int(clock()))
                 self.etag[name]=etag
                 self.status[name]={'status':'ok','last':int(clock()),'matched':len(rows),'latest_event':max((r['time'] for r in rows),default=None)}

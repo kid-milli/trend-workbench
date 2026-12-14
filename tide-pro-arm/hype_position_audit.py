@@ -66,7 +66,7 @@ def render_positions(db,coin,start,end,minutes):
             if not label:continue
             group=(ms//1000-anchor)//step*step+anchor
             g=groups[group]
-            p=g.setdefault(addr,dict(rank=rank,name=name,moves=[],sides=[]))
+            p=g.setdefault(addr,dict(wallet=addr,rank=rank,name=name,moves=[],sides=[]))
             side='\u4e70\u5165' if b>a else '\u5356\u51fa'
             p['sides'].append(dict(side=side))
             f=lambda d:format(d.normalize(),'f') if d else '0'

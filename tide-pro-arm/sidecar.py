@@ -11,6 +11,9 @@ import sys
 from threading import Thread
 import sqlite3
 import chinese_news
+import macro_news
+import live_tape
+from tape_current_positions import CurrentPositions
 import aoying_positions
 import binance_fills
 import hype_top100
@@ -25,6 +28,8 @@ MAX_BYTES = 8_000_000
 APP = "tide-pro-live"
 CN_DB=ROOT / "chinese-news.sqlite3"
 cn=chinese_news.Collector(CN_DB)
+tape=live_tape.Tape()
+current_positions=CurrentPositions()
 AO_DB=ROOT / "aoying-positions.sqlite3"
 aoying=aoying_positions.Collector(AO_DB)
 FILL_DB=ROOT / "binance-public-fills.sqlite3"
@@ -71,6 +76,21 @@ def upstream(route):
     finally:
         conn.close()
 
+def tape_payload():
+    now=int(time.time())
+    news,sources=tape.snapshot(now)
+    try: news.extend(live_tape.stored_news(CN_DB,now))
+    except (sqlite3.Error,OSError,ValueError,TypeError,AttributeError):pass
+    try:macro=macro_news.latest(CN_DB,now-3*86400,now)
+    except (sqlite3.Error,OSError,ValueError,KeyError,TypeError):macro=[]
+    positions=[]
+    for coin in ('BTC','ETH'):
+        for fn,db in ((binance_fills.latest,FILL_DB),(hype_position_audit.render_positions,HYPE_AUDIT_DB)):
+            try:positions.extend(live_tape.public_positions(fn(db,coin,now-3600,now,5),coin,now))
+            except (sqlite3.Error,OSError,ValueError,KeyError,TypeError,ArithmeticError):pass
+    positions.sort(key=lambda r:r['time'],reverse=True)
+    return {"generated_at":now,"news":live_tape.merge(news),"macro":[live_tape.display_text(x) for x in sorted(macro,key=lambda x:x['time'],reverse=True)[:12]],"positions":current_positions.annotate(positions[:18],dict(aoying.status),now),"sources":sources}
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
@@ -99,6 +119,8 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:return self.as_json(503,{"error":"page_unavailable"})
         if target.path == "/api/health" and not any((target.query,target.netloc,target.fragment,target.scheme)):
             return self.as_json(200,{"app":APP,"backend":"tokyo-arm","schema":1})
+        if target.path == "/api/live-tape" and not any((target.query,target.netloc,target.fragment,target.scheme)):
+            return self.as_json(200,tape_payload())
         route=query_route(target)
         if route is None:
             return self.as_json(400,{"error":"unsupported_route"})
@@ -128,6 +150,14 @@ class Handler(BaseHTTPRequestHandler):
                 src['trader_events'].extend(hype_position_audit.render_positions(HYPE_AUDIT_DB,coin,start,end,int(units['minutes'][0])))
             except (sqlite3.Error,OSError,ValueError,KeyError):
                 pass
+            try:src['macro']=macro_news.latest(CN_DB,start,end)
+            except (sqlite3.Error,OSError,ValueError,KeyError,TypeError):
+                src['macro']=[]
+                src['macro_status']='unavailable'
+            for field in ('cn_news','macro'):
+                src[field]=[live_tape.display_text(row) for row in src[field]]
+            if coin=='BTC' and units['minutes']==['5'] and 'date' not in units:
+                src['live_tape']=tape_payload()
             src['tide_pro_backend']='tokyo-arm'
             src['hype_source']={**hype.status,'position_audit':dict(hype_audit.status)}
             src['trader_source']=dict(fills.status)
@@ -150,6 +180,8 @@ def healthy():
 
 def serve():
     with ThreadingHTTPServer((HOST,PORT),Handler) as server:
+        Thread(target=tape.run,daemon=True,name="GlobalHeadlineTape").start()
+        Thread(target=current_positions.run,daemon=True,name="TapeCurrentPositions").start()
         Thread(target=cn.run,daemon=True,name="ChineseNews").start()
         Thread(target=aoying.run,daemon=True,name="AoYingPositions").start()
         Thread(target=fills.run,daemon=True,name="BinancePublicFills").start()
